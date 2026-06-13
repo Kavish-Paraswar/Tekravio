@@ -1,0 +1,53 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: edutrack-postgres
+    environment:
+      POSTGRES_DB: edutrack
+      POSTGRES_USER: edutrack_user
+      POSTGRES_PASSWORD: edutrack_pass
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U edutrack_user -d edutrack"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - edutrack-network
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: edutrack-app
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/edutrack
+      SPRING_DATASOURCE_USERNAME: edutrack_user
+      SPRING_DATASOURCE_PASSWORD: edutrack_pass
+      JWT_SECRET: 404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970
+      JWT_EXPIRATION: 86400000
+      APP_CERTIFICATE_OUTPUT_DIR: /app/certificates
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - certificates_data:/app/certificates
+    networks:
+      - edutrack-network
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  certificates_data:
+
+networks:
+  edutrack-network:
+    driver: bridge
